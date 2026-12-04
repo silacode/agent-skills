@@ -25,7 +25,7 @@ terminal to belong to a local app space and a running app window; if a check fai
 - Exit 0 → report the printed `workspace=`, `label=`, `path=`, `branch=`, `tracking=`, `head=` lines, plus the `.env` line. Done.
 - Non-zero → show the error and stop. Do not retry with different git commands.
 
-On success: branch exists on GitHub (created there from GitHub's `develop` if missing), worktree is a sibling dir cut from `origin/<branch>` with tracking, a TUI linked-worktree workspace or local app space is opened, label is `<id> · <label>`, `.env` is copied from the invoking checkout if it's the same repo, and `npm ci` ran with the repo's `.nvmrc` Node. The app's sidebar groups worktree spaces by their live checkout; unlike the TUI it has no explicit linked-worktree workspace API. Failures may leave a branch, worktree or space; report the error and do not retry automatically.
+On success: branch exists on GitHub (created there from GitHub's `develop` if missing), worktree is a sibling dir cut from `origin/<branch>` with tracking, a TUI linked-worktree workspace or local app space is opened, label is `<id> · <label>` (in the app, `<id>` is the shortest unique 4+ char prefix of the space id after `sp`, e.g. `b709`; `close` accepts it), `.env` is copied from the invoking checkout if it's the same repo, and `npm ci` ran with the repo's `.nvmrc` Node. The app's sidebar groups worktree spaces by their live checkout; unlike the TUI it has no explicit linked-worktree workspace API. Failures may leave a branch, worktree or space; report the error and do not retry automatically.
 
 ## Close
 

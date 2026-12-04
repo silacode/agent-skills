@@ -63,8 +63,14 @@ create() {
   result=$(herdr-app do space.new --name "$label" --folder "$dir" --machine '')
   wsid=$(jq -er '.space | strings | select(length > 0)' <<<"$result") || die "no space id in: $result"
   terminal=$(jq -er '.terminal | strings | select(length > 0)' <<<"$result") || die "no terminal id in: $result"
-  herdr-app do space.rename --id "$wsid" --name "$wsid · $label" >/dev/null
-  herdr-app ls | jq -e --arg id "$wsid" --arg terminal "$terminal" --arg name "$wsid · $label" \
+  # App ids are 32 hex chars; label with the shortest unique prefix (min 4), like git short SHAs.
+  local short
+  short=$(herdr-app ls | jq -er --arg id "$wsid" '
+    ($id | ltrimstr("sp")) as $hex | [.spaces[].id | select(. != $id) | ltrimstr("sp")] as $others
+    | first(range(4; ($hex | length) + 1) | $hex[0:.] as $p | select(all($others[]; startswith($p) | not)) | $p)') \
+    || die "cannot derive short id for $wsid"
+  herdr-app do space.rename --id "$wsid" --name "$short · $label" >/dev/null
+  herdr-app ls | jq -e --arg id "$wsid" --arg terminal "$terminal" --arg name "$short · $label" \
     '[.spaces[] | select(.id == $id and .machine == null and .name == $name) | .tabs[].terminals[] | select(.terminal == $terminal)] | length == 1' >/dev/null \
     || die "space $wsid or its terminal is not listed as expected; worktree remains at $dir"
   cwd=$(hc get "$terminal" | jq -er '.cwd | strings | select(length > 0)') || die "cannot inspect terminal $terminal; worktree remains at $dir"
@@ -72,8 +78,8 @@ create() {
 
   (cd "$dir" && fnm exec npm ci >/dev/null)
 
-  printf 'workspace=%s\nlabel=%s · %s\npath=%s\nbranch=%s\ntracking=origin/%s\nhead=%s\n' \
-    "$wsid" "$wsid" "$label" "$dir" "$branch" "$branch" "$sha"
+  printf 'workspace=%s\nspace_id=%s\nlabel=%s · %s\npath=%s\nbranch=%s\ntracking=origin/%s\nhead=%s\n' \
+    "$short" "$wsid" "$short" "$label" "$dir" "$branch" "$branch" "$sha"
 }
 
 close() {
@@ -84,7 +90,7 @@ close() {
   local spaces matches wsid label terminals pane_count roots root terminal cwd
   spaces=$(herdr-app ls) || die "cannot inspect app spaces"
   matches=$(jq -c --arg t "$target" \
-    '[.spaces[] | select(.machine == null and (.id==$t or .name==$t or (.name|sub("^[^·]+ · ";""))==$t))]' <<<"$spaces")
+    '[.spaces[] | select(.machine == null and (.id==$t or .name==$t or (.name|sub("^[^·]+ · ";""))==$t or (.name|split(" · ")[0])==$t))]' <<<"$spaces")
   case $(jq length <<<"$matches") in
     0) die "no local space matches '$target'" ;;
     1) ;;

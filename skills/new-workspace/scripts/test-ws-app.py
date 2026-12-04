@@ -22,11 +22,11 @@ assert a[0] == 'do'
 args = {k.removeprefix('--'): v for k, v in zip(a[2::2], a[3::2])}
 if a[1] == 'space.new':
     assert args['machine'] == ''
-    space = {'id': 'sp-new', 'name': args['name'], 'machine': None,
+    space = {'id': 'sp1234abcd', 'name': args['name'], 'machine': None,
              'tabs': [{'terminals': [{'terminal': 't-new'}]}]}
     state['spaces'].append(space)
     state['cwd']['t-new'] = args['folder']
-    result = {'space': 'sp-new', 'tab': 'tb-new', 'terminal': 't-new'}
+    result = {'space': 'sp1234abcd', 'tab': 'tb-new', 'terminal': 't-new'}
 elif a[1] == 'space.rename':
     next(s for s in state['spaces'] if s['id'] == args['id'])['name'] = args['name']
     result = {}
@@ -92,10 +92,10 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(created.returncode, 0, created.stderr)
         tree = self.repo.parent / 'feature-tree'
         self.assertEqual(self.git(tree, 'rev-parse', 'HEAD'), self.git(self.repo, 'rev-parse', 'origin/feature'))
-        self.assertIn('workspace=sp-new', created.stdout)
-        self.assertEqual(json.loads(self.state.read_text())['spaces'][1]['name'], 'sp-new · feature-tree')
+        self.assertIn('workspace=1234\n', created.stdout)
+        self.assertEqual(json.loads(self.state.read_text())['spaces'][1]['name'], '1234 · feature-tree')
         (tree / 'file').write_text('changed\n')
-        refused = self.route('close', 'feature-tree')
+        refused = self.route('close', '1234')
         self.assertEqual(refused.returncode, 3, refused.stderr)
         self.assertIn('NEEDS CONFIRMATION', refused.stdout)
         self.assertTrue(tree.exists())
@@ -125,7 +125,7 @@ class WorkspaceTest(unittest.TestCase):
                                 'tabs': [{'terminals': [{'terminal': 't-other'}]}]})
         state['cwd']['t-other'] = str(self.repo.parent / 'feature-tree')
         self.state.write_text(json.dumps(state))
-        refused = self.route('close', 'sp-new')
+        refused = self.route('close', 'sp1234abcd')
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn('another space uses', refused.stderr)
         self.assertTrue((self.repo.parent / 'feature-tree').exists())
