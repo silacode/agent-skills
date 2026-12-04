@@ -1,0 +1,55 @@
+{
+  "title": "feat(submission-history): build report PDFs as text and run large exports in the background",
+  "why": "Bulk PDF exports stalled on large EFTRs and printed blank pages past the canvas limit, so reports now render as real text and large exports run on the server with a ready notification.",
+  "entries": [
+    {
+      "category": "Features",
+      "scope": "submission-history",
+      "text": "Run large PDF exports in the background, with progress, cancel and a download-ready notification",
+      "covers": ["F2", "F3", "F4", "F5"]
+    },
+    {
+      "category": "Fixes",
+      "scope": "reports",
+      "text": "Stop large report PDFs freezing the tab and printing blank pages",
+      "covers": ["F8", "F6"]
+    },
+    {
+      "category": "Fixes",
+      "scope": "reports",
+      "text": "Keep accented names, Cyrillic, Greek and currency symbols readable in PDFs",
+      "covers": ["F1"]
+    },
+    {
+      "category": "Improvements",
+      "scope": "reports",
+      "text": "Make PDF text searchable and files smaller",
+      "covers": []
+    }
+  ],
+  "waived": [
+    {
+      "id": "F7",
+      "reason": "not-user-facing",
+      "detail": "LAMBDA_TASK_ROOT is set by the Netlify runtime to locate bundled fonts"
+    }
+  ],
+  "notes": [
+    "Apply 20261013120000_create_report_export_jobs.sql before deploying: report_export_jobs (RLS on, service role only) and the private report-exports bucket.",
+    "Finished exports expire after 24 hours; dismissing one deletes its file. Telemetry carries job IDs and counts only.",
+    "Not changed: the investigations case-file PDF still uses html2pdf, and the two-active-jobs cap is a soft guard."
+  ],
+  "outline": [
+    {
+      "caption": "A service-role-only job table backs the background export.",
+      "lang": "sql",
+      "body": "create table report_export_jobs (\n  id uuid primary key,\n  user_id uuid not null,\n  status text not null,  -- queued | running | done | failed | cancelled\n  expires_at timestamptz\n);\n-- RLS on, no client grants"
+    },
+    {
+      "caption": "The export dialog now chooses where to build.",
+      "lang": "diff",
+      "body": " on(export)\n-  html2pdf every report in the browser\n+  if estimated cost > 15s or one report > 4s\n+    POST /api/report-exports, show BackgroundExportsTray\n+  else\n+    renderReportPdf(reportDocument(report)) in the browser"
+    }
+  ],
+  "links": ["Closes COM-63"]
+}
